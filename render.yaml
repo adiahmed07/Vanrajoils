@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: vanraj-oil-mill-api
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://vanrajoils.netlify.app
+      # Set these securely in the Render Dashboard (never commit real secrets here):
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: FSSAI_NUMBER
+        sync: false
+      - key: GSTIN
+        sync: false
+      # Optional: if you upgrade to a paid plan with a Persistent Disk mounted at /var/data,
+      # set DB_PATH=/var/data/vanraj.sqlite so orders & daily price edits survive restarts.
+      - key: DB_PATH
+        value: ./backend/data/vanraj.sqlite

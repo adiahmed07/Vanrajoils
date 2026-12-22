@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop Edible Oils | Vanraj Oil Mill (A A MASTER &amp; Co.)</title>
+  <meta name="description" content="Browse groundnut, cottonseed, Kachi Ghani mustard, soyabean, sunflower, corn, sesame and coconut oils. Filter by category, pack size, and price.">
+  <meta property="og:title" content="Shop Edible Oils | Vanraj Oil Mill">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a> <span>/</span> <span>Products</span></nav>
+        <h1>Edible Oils Catalog</h1>
+        <p>Explore our complete range of home and commercial cooking oils. Select a pack size on any card to add to cart or enquire directly with the mill.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="shop-layout">
+          <aside class="filter-sidebar" id="shopFilterSidebar" aria-label="Product filters">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="color:var(--forest);">Filters</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="clearAllFilters">Reset</button>
+            </div>
+            <div class="filter-group">
+              <h3>Oil Category</h3>
+              <div class="filter-list" id="shopCategoryList"></div>
+            </div>
+            <div class="filter-group">
+              <h3>Packaging Format</h3>
+              <select id="shopPackFilter" class="shop-select" style="width:100%;">
+                <option value="all">All Pack Sizes</option>
+                <option value="Tin">15 kg / 15 L Tin</option>
+                <option value="Jar">5 L Jar</option>
+                <option value="Bottle">1 L Bottle</option>
+                <option value="Pouch">1 L Pouch</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <h3>Max Starting Price</h3>
+              <input type="range" id="shopMaxPrice" min="1500" max="5000" step="100" value="5000" style="width:100%;">
+              <p id="shopMaxPriceLabel" style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">Up to ₹5,000</p>
+            </div>
+            <button type="button" class="btn btn-forest btn-sm filter-mobile-btn" data-close-filters>Apply &amp; Close</button>
+          </aside>
+
+          <div>
+            <div class="shop-toolbar">
+              <div class="shop-toolbar-left">
+                <button type="button" class="btn btn-outline btn-sm filter-mobile-btn" data-open-filters>Filters</button>
+                <input type="search" id="shopSearch" class="shop-search" placeholder="Search oils...">
+                <span id="shopResultCount" style="font-size:0.84rem;color:var(--text-muted);font-weight:600;"></span>
+              </div>
+              <div class="shop-toolbar-right">
+                <label for="shopSort" class="sr-only">Sort oils</label>
+                <select id="shopSort" class="shop-select">
+                  <option value="featured">Featured First</option>
+                  <option value="price-low">Price: Low to High</option>
+                  <option value="price-high">Price: High to Low</option>
+                  <option value="name">Name: A to Z</option>
+                </select>
+              </div>
+            </div>
+            <div class="products-grid" id="shopGrid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/site-config.js" defer></script>
+  <script src="assets/js/products-data.js" defer></script>
+  <script src="assets/js/layout.js" defer></script>
+  <script src="assets/js/cart.js" defer></script>
+  <script src="assets/js/products.js" defer></script>
+</body>
+</html>

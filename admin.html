@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Mill Admin Portal | Vanraj Oil Mill</title>
+  <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <h1>Vanraj Mill Admin Portal</h1>
+        <p>Update daily edible oil rates (every pack size), manage stock, track orders, and respond to bulk enquiries.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div id="adminLoginView" style="max-width:440px;margin:0 auto;">
+          <form id="adminLoginForm" class="form-card form-grid">
+            <h2>Admin Sign In</h2>
+            <p style="font-size:0.84rem;color:var(--text-muted);">Enter the <code>ADMIN_PASSWORD</code> configured in <code>backend/.env</code>.</p>
+            <label class="field">Admin Password<input name="password" type="password" required autocomplete="current-password"></label>
+            <div id="adminLoginMsg" hidden></div>
+            <button type="submit" class="btn btn-forest">Sign In</button>
+          </form>
+        </div>
+
+        <div id="adminDashboardView" hidden style="display:grid;gap:28px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <div>
+              <h2>Live Operations Dashboard</h2>
+              <p style="font-size:0.86rem;color:var(--text-muted);">All rate and stock changes apply immediately to the storefront, cart, and Razorpay checkout.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="adminRefreshBtn" class="btn btn-outline btn-sm">Refresh</button>
+              <button type="button" id="adminLogoutBtn" class="btn btn-outline btn-sm">Sign Out</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="adminKpis"></div>
+
+          <section>
+            <h3 style="margin-bottom:10px;">Daily Prices, MRP &amp; Stock Manager</h3>
+            <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:12px;">Edit any pack size selling price (₹) or MRP below and click <strong>Save Rates</strong>.</p>
+            <div id="adminProductsList" style="display:grid;gap:14px;"></div>
+          </section>
+
+          <section>
+            <h3 style="margin-bottom:10px;">Customer Orders</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Order</th><th>Customer &amp; Address</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+                <tbody id="adminOrdersBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section>
+            <h3 style="margin-bottom:10px;">Contact &amp; Bulk Enquiries</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Ref</th><th>Contact</th><th>Requirement</th><th>Status</th></tr></thead>
+                <tbody id="adminEnquiriesBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="form-card">
+            <h3 style="margin-bottom:12px;">Add New Oil / Product</h3>
+            <form id="adminAddProductForm" class="form-grid">
+              <div class="form-row-2">
+                <label class="field">Product ID (slug) *<input name="id" required placeholder="e.g., rice-bran-oil-15kg"></label>
+                <label class="field">Product Name *<input name="name" required placeholder="e.g., Refined Rice Bran Oil – 15 Kg"></label>
+              </div>
+              <div class="form-row-2">
+                <label class="field">Category *<input name="category" required placeholder="e.g., Rice Bran Oil"></label>
+                <label class="field">Processing Type<input name="type" placeholder="e.g., Refined"></label>
+              </div>
+              <div class="form-row-2">
+                <label class="field">Default Pack Size *<input name="packSize" required value="15 kg Tin"></label>
+                <label class="field">Selling Price (₹) *<input name="price" type="number" min="1" required placeholder="2400"></label>
+              </div>
+              <div class="form-row-2">
+                <label class="field">MRP (₹)<input name="mrp" type="number" min="1" placeholder="2650"></label>
+                <label class="field">Image Path<input name="image" value="assets/images/products/cooking-oil.webp"></label>
+              </div>
+              <label class="field">Description<textarea name="description" rows="2" placeholder="Short honest product description..."></textarea></label>
+              <div id="adminAddProductMsg" hidden></div>
+              <button type="submit" class="btn btn-primary" style="justify-self:start;">Add Product to Catalog</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/site-config.js" defer></script>
+  <script src="assets/js/products-data.js" defer></script>
+  <script src="assets/js/layout.js" defer></script>
+  <script src="assets/js/cart.js" defer></script>
+  <script src="assets/js/admin.js" defer></script>
+</body>
+</html>

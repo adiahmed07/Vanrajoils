@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Track Your Order | Vanraj Oil Mill</title>
+  <meta name="description" content="Track your Vanraj Oil Mill order status using your Order ID and 10-digit mobile number.">
+  <link rel="icon" href="assets/images/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a> <span>/</span> <span>Track Order</span></nav>
+        <h1>Track Your Order</h1>
+        <p>Enter your Order ID (e.g., VOM-...) and the mobile number used while ordering.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container" style="max-width:720px;display:grid;gap:20px;">
+        <form id="trackOrderForm" class="form-card form-grid" novalidate>
+          <div class="form-row-2">
+            <label class="field">Order ID *<input name="receipt" required placeholder="VOM-..." maxlength="40"></label>
+            <label class="field">Mobile Number *<input name="phone" type="tel" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" required placeholder="10-digit number"></label>
+          </div>
+          <button type="submit" class="btn btn-forest">Check Order Status</button>
+        </form>
+        <div id="trackOrderResult" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/site-config.js" defer></script>
+  <script src="assets/js/products-data.js" defer></script>
+  <script src="assets/js/layout.js" defer></script>
+  <script src="assets/js/cart.js" defer></script>
+  <script src="assets/js/track-order.js" defer></script>
+</body>
+</html>

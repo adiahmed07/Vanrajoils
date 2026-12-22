@@ -1,0 +1,19 @@
+{
+  "name": "vanraj-oil-mill-backend",
+  "version": "1.0.0",
+  "description": "Backend for Vanraj Oil Mill E-commerce Website",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "cors": "^2.8.6"
+  }
+}
