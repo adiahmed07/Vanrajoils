@@ -111,7 +111,7 @@ function validateCustomer(rawCustomer) {
   const phone = typeof rawCustomer.phone === 'string' ? rawCustomer.phone.replace(/\D/g, '') : '';
   const address = typeof rawCustomer.address === 'string' ? rawCustomer.address.trim().slice(0, 240) : '';
   const city = typeof rawCustomer.city === 'string' ? rawCustomer.city.trim().slice(0, 100) : '';
-  const pincode = typeof rawCustomer.pincode === 'string' ? rawCustomer.pincode.replace(/\D/g, '').slice(0, 6) : '';
+  const pincode = typeof rawCustomer.pincode === 'string' ? rawCustomer.pincode.replace(/\D/g, '') : '';
   const orderType = rawCustomer.orderType === 'Wholesale / B2B' ? 'Wholesale / B2B' : 'Home / Retail';
   const note = typeof rawCustomer.note === 'string' ? rawCustomer.note.trim().slice(0, 240) : '';
 
@@ -119,9 +119,69 @@ function validateCustomer(rawCustomer) {
   if (!/^\d{10}$/.test(phone)) return { error: 'Enter a valid 10-digit mobile number.' };
   if (!address) return { error: 'Delivery address is required.' };
   if (!city) return { error: 'City is required.' };
-  if (pincode && !/^\d{6}$/.test(pincode)) return { error: 'Enter a valid 6-digit pincode.' };
+  if (!/^\d{6}$/.test(pincode)) return { error: 'Enter a valid 6-digit pincode.' };
 
   return { customer: { name, phone, address, city, pincode, orderType, note } };
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+}
+
+function isSafeImageUrl(rawUrl) {
+  if (!rawUrl) return true;
+  if (typeof rawUrl !== 'string' || rawUrl.length > 240) return false;
+  if (/^assets\/images\/[a-zA-Z0-9/_-]+\.(webp|png|jpe?g|avif|svg)$/i.test(rawUrl) && !rawUrl.includes('..')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function validateVariants(rawVariants) {
+  if (!Array.isArray(rawVariants)) return { error: 'Variants must be an array.' };
+  if (rawVariants.length > 10) return { error: 'Maximum 10 pack variants allowed.' };
+  const cleaned = [];
+  for (const v of rawVariants) {
+    if (!v || typeof v !== 'object') return { error: 'Invalid variant entry.' };
+    const packSize = typeof v.packSize === 'string' ? v.packSize.trim().slice(0, 40) : '';
+    const packaging = typeof v.packaging === 'string' ? v.packaging.trim().slice(0, 24) : '';
+    const price = v.price === null || v.price === '' || v.price === undefined ? null : Number(v.price);
+    const mrp = v.mrp === null || v.mrp === '' || v.mrp === undefined ? null : Number(v.mrp);
+    if (!packSize) return { error: 'Each variant requires a packSize.' };
+    if (price !== null && (!Number.isFinite(price) || price <= 0 || price > 1000000)) {
+      return { error: `Invalid price for variant "${packSize}".` };
+    }
+    if (mrp !== null && (!Number.isFinite(mrp) || mrp <= 0 || mrp > 1000000)) {
+      return { error: `Invalid MRP for variant "${packSize}".` };
+    }
+    cleaned.push({ packSize, packaging, price, mrp });
+  }
+  return { variants: cleaned };
+}
+
+const SCRYPT_OPTS = { N: 16384, r: 8, p: 1 };
+
+function hashPasswordScrypt(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64, SCRYPT_OPTS).toString('hex');
+  return `scrypt$${salt}$${hash}`;
+}
+
+function verifyPasswordScrypt(password, storedHash) {
+  if (typeof password !== 'string' || typeof storedHash !== 'string') return false;
+  const parts = storedHash.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hexHash] = parts;
+  if (!salt || !hexHash) return false;
+  const derived = crypto.scryptSync(password, salt, 64, SCRYPT_OPTS);
+  const expected = Buffer.from(hexHash, 'hex');
+  if (derived.length !== expected.length) return false;
+  return crypto.timingSafeEqual(derived, expected);
 }
 
 function verifyRazorpaySignature(orderId, paymentId, signature, keySecret) {
@@ -168,42 +228,60 @@ function createRateLimiter({ windowMs = 60_000, max = 30 } = {}) {
 }
 
 function createReceipt() {
-  return `VOM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  return `VOM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 }
 
 function createApp(options = {}) {
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const isProd = env.NODE_ENV === 'production';
   const PORT = Number(env.PORT) || 4000;
   const dbPath = options.dbPath || env.DB_PATH || path.join(__dirname, 'data', 'vanraj.sqlite');
   const db = options.db || createDatabase(dbPath);
 
-  const allowedOrigins = new Set((env.CORS_ORIGINS || [
-    `http://localhost:${PORT}`,
-    `http://127.0.0.1:${PORT}`,
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'http://localhost:3001',
-    'http://127.0.0.1:3001',
-    'http://localhost:5500',
-    'http://127.0.0.1:5500',
-    'http://localhost:8080',
-    'http://127.0.0.1:8080',
-    'http://localhost:8090',
-    'http://127.0.0.1:8090',
-    'https://vanrajoils.netlify.app'
-  ].join(',')).split(',').map(origin => origin.trim()).filter(Boolean));
+  const defaultOrigins = isProd
+    ? ['https://vanrajoils.netlify.app']
+    : [
+        `http://localhost:${PORT}`,
+        `http://127.0.0.1:${PORT}`,
+        'http://localhost:3000',
+        'http://127.0.0.1:3000',
+        'http://localhost:3001',
+        'http://127.0.0.1:3001',
+        'http://localhost:5500',
+        'http://127.0.0.1:5500',
+        'http://localhost:8080',
+        'http://127.0.0.1:8080',
+        'http://localhost:8090',
+        'http://127.0.0.1:8090',
+        'https://vanrajoils.netlify.app'
+      ];
+
+  const allowedOrigins = new Set((env.CORS_ORIGINS || defaultOrigins.join(',')).split(',').map(origin => origin.trim()).filter(Boolean));
 
   const razorpayKeyId = typeof env.RAZORPAY_KEY_ID === 'string' ? env.RAZORPAY_KEY_ID.trim() : '';
   const razorpayKeySecret = typeof env.RAZORPAY_KEY_SECRET === 'string' ? env.RAZORPAY_KEY_SECRET.trim() : '';
   const razorpayEnabled = Boolean(razorpayKeyId && razorpayKeySecret);
-  const adminPassword = typeof env.ADMIN_PASSWORD === 'string' ? env.ADMIN_PASSWORD : '';
-  const adminEnabled = adminPassword.length >= 6;
+
+  // Prefer ADMIN_PASSWORD_HASH (scrypt$<salt>$<hash>). If plain ADMIN_PASSWORD is supplied,
+  // hash it in memory immediately so no plain-text secret is retained for comparisons.
+  const rawAdminHash = typeof env.ADMIN_PASSWORD_HASH === 'string' ? env.ADMIN_PASSWORD_HASH.trim() : '';
+  const rawAdminPassword = typeof env.ADMIN_PASSWORD === 'string' ? env.ADMIN_PASSWORD : '';
+  let adminPasswordHash = '';
+  if (rawAdminHash && rawAdminHash.startsWith('scrypt$')) {
+    adminPasswordHash = rawAdminHash;
+  } else if (rawAdminPassword.length >= 6) {
+    adminPasswordHash = hashPasswordScrypt(rawAdminPassword);
+  }
+  const adminEnabled = Boolean(adminPasswordHash);
 
   const app = express();
   app.locals.db = db;
   app.disable('x-powered-by');
+  if (isProd) app.set('trust proxy', 1);
   app.use((req, res, next) => {
+    res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.set('Content-Security-Policy', "frame-ancestors 'none'");
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -224,10 +302,12 @@ function createApp(options = {}) {
 
   const jsonBody = express.json({ limit: '64kb' });
   const writeLimit = createRateLimiter({ windowMs: 60_000, max: 30 });
-  const loginLimit = createRateLimiter({ windowMs: 15 * 60_000, max: 15 });
+  const trackLimit = createRateLimiter({ windowMs: 15 * 60_000, max: 10 });
+  const loginLimit = createRateLimiter({ windowMs: 15 * 60_000, max: 10 });
 
   // Public health & safe config
   app.get('/api/health', (req, res) => {
+    if (isProd) return res.json({ ok: true });
     const stats = db.getStats();
     res.json({ ok: true, database: 'sqlite', products: stats.productsCount, razorpayEnabled, adminEnabled });
   });
@@ -237,16 +317,7 @@ function createApp(options = {}) {
       currency: 'INR',
       razorpay: { enabled: razorpayEnabled, keyId: razorpayEnabled ? razorpayKeyId : null },
       fssaiNumber: (env.FSSAI_NUMBER || '').trim(),
-      gstin: (env.GSTIN || '').trim(),
-      adminEnabled
-    });
-  });
-
-  app.get('/api/payments/config', (req, res) => {
-    res.json({
-      enabled: razorpayEnabled,
-      keyId: razorpayEnabled ? razorpayKeyId : null,
-      currency: 'INR'
+      gstin: (env.GSTIN || '').trim()
     });
   });
 
@@ -307,7 +378,7 @@ function createApp(options = {}) {
   });
 
   // Customer order tracking (requires receipt AND matching 10-digit phone)
-  app.get('/api/orders/track', writeLimit, (req, res) => {
+  app.get('/api/orders/track', trackLimit, (req, res) => {
     const receipt = typeof req.query.receipt === 'string' ? req.query.receipt.trim().toUpperCase() : '';
     const phone = typeof req.query.phone === 'string' ? req.query.phone.replace(/\D/g, '') : '';
     if (!receipt || !/^\d{10}$/.test(phone)) {
@@ -348,6 +419,7 @@ function createApp(options = {}) {
 
     if (!name) return res.status(400).json({ error: 'Name is required.' });
     if (!/^\d{10}$/.test(phone)) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number.' });
+    if (email && !isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
     if (!message && !productInterest) return res.status(400).json({ error: 'Please include your requirement or message.' });
 
     const enquiry = db.createEnquiry({ type, name, phone, email, company, city, productInterest, quantity, message });
@@ -477,30 +549,44 @@ function createApp(options = {}) {
     });
   });
 
-  // Admin auth middleware
+  // Admin auth middleware (verifies session token AND role)
   function requireAdmin(req, res, next) {
     if (!adminEnabled) {
-      return res.status(503).json({ error: 'Admin dashboard is disabled. Set ADMIN_PASSWORD (min 6 chars) in backend/.env.' });
+      return res.status(503).json({ error: 'Admin dashboard is disabled. Set ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD) in backend/.env.' });
     }
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-    if (!db.validateSession(token)) {
+    const session = db.validateSession(token);
+    if (!session || !session.valid) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
+    if (session.role !== 'admin') {
+      return res.status(403).json({ error: 'Admin role required.' });
+    }
     req.adminToken = token;
+    req.adminRole = session.role;
     next();
   }
 
   app.post('/api/admin/login', loginLimit, jsonBody, (req, res) => {
     if (!adminEnabled) {
-      return res.status(503).json({ error: 'Admin dashboard is disabled. Set ADMIN_PASSWORD (min 6 chars) in backend/.env.' });
+      return res.status(503).json({ error: 'Admin dashboard is disabled. Set ADMIN_PASSWORD_HASH (or ADMIN_PASSWORD) in backend/.env.' });
+    }
+    const lockKey = `admin:${req.ip || 'local'}`;
+    if (db.isLoginLocked(lockKey)) {
+      return res.status(429).json({ error: 'Too many failed login attempts. Try again in 15 minutes.' });
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!timingSafeStringEqual(password, adminPassword)) {
+    if (!verifyPasswordScrypt(password, adminPasswordHash)) {
+      const attempt = db.recordLoginFailure(lockKey, 5, 15);
+      if (attempt.locked) {
+        return res.status(429).json({ error: 'Too many failed login attempts. Locked for 15 minutes.' });
+      }
       return res.status(401).json({ error: 'Invalid admin password.' });
     }
-    const session = db.createSession(24);
-    res.json({ token: session.token, expiresAt: session.expiresAt });
+    db.clearLoginFailures(lockKey);
+    const session = db.createSession(24, 'admin');
+    res.json({ token: session.token, expiresAt: session.expiresAt, role: session.role });
   });
 
   app.post('/api/admin/logout', requireAdmin, (req, res) => {
@@ -551,9 +637,16 @@ function createApp(options = {}) {
     const id = typeof p.id === 'string' ? p.id.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-') : '';
     const name = typeof p.name === 'string' ? p.name.trim().slice(0, 140) : '';
     const category = typeof p.category === 'string' ? p.category.trim().slice(0, 80) : '';
+    const image = typeof p.image === 'string' ? p.image.trim() : '';
     if (!id || !name || !category) {
       return res.status(400).json({ error: 'Product id, name, and category are required.' });
     }
+    if (!isSafeImageUrl(image)) {
+      return res.status(400).json({ error: 'Image must be a relative assets/images/ path or HTTPS URL.' });
+    }
+    const variantCheck = p.variants !== undefined ? validateVariants(p.variants) : { variants: [] };
+    if (variantCheck.error) return res.status(400).json({ error: variantCheck.error });
+
     const saved = db.upsertProduct({
       id,
       slug: id,
@@ -562,14 +655,14 @@ function createApp(options = {}) {
       category,
       type: typeof p.type === 'string' ? p.type.trim().slice(0, 80) : '',
       packaging: typeof p.packaging === 'string' ? p.packaging.trim().slice(0, 80) : '',
-      image: typeof p.image === 'string' ? p.image.trim().slice(0, 240) : '',
+      image,
       imageAlt: typeof p.imageAlt === 'string' ? p.imageAlt.trim().slice(0, 160) : name,
       featured: Boolean(p.featured),
       badge: typeof p.badge === 'string' ? p.badge.trim().slice(0, 40) : '',
       price: Number.isFinite(Number(p.price)) && Number(p.price) > 0 ? Number(p.price) : null,
       stock: p.stock === 'sold-out' ? 'sold-out' : 'available',
       description: typeof p.description === 'string' ? p.description.trim().slice(0, 600) : '',
-      variants: Array.isArray(p.variants) ? p.variants.slice(0, 10) : []
+      variants: variantCheck.variants
     });
     res.status(201).json(saved);
   });
@@ -578,15 +671,30 @@ function createApp(options = {}) {
     const existing = db.getProduct(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Product not found.' });
     const p = req.body || {};
+    let variants = existing.variants;
+    if (p.variants !== undefined) {
+      const variantCheck = validateVariants(p.variants);
+      if (variantCheck.error) return res.status(400).json({ error: variantCheck.error });
+      variants = variantCheck.variants;
+    }
+    let image = existing.image;
+    if (p.image !== undefined) {
+      const rawImg = typeof p.image === 'string' ? p.image.trim() : '';
+      if (!isSafeImageUrl(rawImg)) {
+        return res.status(400).json({ error: 'Image must be a relative assets/images/ path or HTTPS URL.' });
+      }
+      image = rawImg;
+    }
     const updated = db.upsertProduct({
       ...existing,
       name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 140) : existing.name,
+      image,
       price: p.price !== undefined ? (Number.isFinite(Number(p.price)) && Number(p.price) > 0 ? Number(p.price) : null) : existing.price,
       stock: p.stock === 'sold-out' ? 'sold-out' : (p.stock === 'available' ? 'available' : existing.stock),
       featured: p.featured !== undefined ? Boolean(p.featured) : existing.featured,
       badge: typeof p.badge === 'string' ? p.badge.trim().slice(0, 40) : existing.badge,
       description: typeof p.description === 'string' ? p.description.trim().slice(0, 600) : existing.description,
-      variants: Array.isArray(p.variants) ? p.variants.slice(0, 10) : existing.variants
+      variants
     });
     res.json(updated);
   });

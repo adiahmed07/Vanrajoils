@@ -1,3 +1,4 @@
+/api/* https://vanraj-oil-mill-api.onrender.com/api/:splat 200
 / /index.html 200
 /products /products.html 200
 /bulk-order /bulk-order.html 200

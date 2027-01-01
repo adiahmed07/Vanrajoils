@@ -14,7 +14,8 @@ services:
       - key: CORS_ORIGINS
         value: https://vanrajoils.netlify.app
       # Set these securely in the Render Dashboard (never commit real secrets here):
-      - key: ADMIN_PASSWORD
+      # Generate ADMIN_PASSWORD_HASH with: node backend/hash-password.js "<strong-password>"
+      - key: ADMIN_PASSWORD_HASH
         sync: false
       - key: RAZORPAY_KEY_ID
         sync: false

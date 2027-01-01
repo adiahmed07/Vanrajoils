@@ -14,13 +14,16 @@
     let index = 0;
     let timer = null;
     dotsWrap.innerHTML = slides.map((_, i) =>
-      `<button type="button" class="hero-dot${i === 0 ? ' is-active' : ''}" aria-label="Go to slide ${i + 1}" data-slide="${i}"></button>`
+      `<button type="button" class="hero-dot${i === 0 ? ' is-active' : ''}" role="tab" aria-selected="${i === 0}" aria-label="Go to slide ${i + 1}" data-slide="${i}"></button>`
     ).join('');
 
     function go(next) {
       index = (next + slides.length) % slides.length;
       track.style.transform = `translateX(-${index * 100}%)`;
-      dotsWrap.querySelectorAll('.hero-dot').forEach((d, i) => d.classList.toggle('is-active', i === index));
+      dotsWrap.querySelectorAll('.hero-dot').forEach((d, i) => {
+        d.classList.toggle('is-active', i === index);
+        d.setAttribute('aria-selected', String(i === index));
+      });
     }
 
     function restart() {

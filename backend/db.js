@@ -154,10 +154,25 @@ function createDatabase(dbPath) {
 
     CREATE TABLE IF NOT EXISTS admin_sessions (
       token_hash TEXT PRIMARY KEY,
+      role TEXT NOT NULL DEFAULT 'admin',
       created_at TEXT NOT NULL,
       expires_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS login_attempts (
+      key TEXT PRIMARY KEY,
+      failures INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  // Safe migration for pre-existing SQLite files missing the role column
+  try {
+    db.exec("ALTER TABLE admin_sessions ADD COLUMN role TEXT NOT NULL DEFAULT 'admin';");
+  } catch {
+    // Column already exists
+  }
 
   const countRow = db.prepare('SELECT COUNT(*) AS count FROM products').get();
   if (countRow.count === 0) {
@@ -391,33 +406,67 @@ function createDatabase(dbPath) {
       };
     },
 
-    createSession(ttlHours = 24) {
+    createSession(ttlHours = 24, role = 'admin') {
       const rawToken = crypto.randomBytes(32).toString('hex');
       const now = Date.now();
       const expiresAt = new Date(now + ttlHours * 3600 * 1000).toISOString();
       db.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').run(new Date(now).toISOString());
-      db.prepare('INSERT INTO admin_sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)').run(
+      db.prepare('INSERT INTO admin_sessions (token_hash, role, created_at, expires_at) VALUES (?, ?, ?, ?)').run(
         hashToken(rawToken),
+        role,
         new Date(now).toISOString(),
         expiresAt
       );
-      return { token: rawToken, expiresAt };
+      return { token: rawToken, expiresAt, role };
     },
 
     validateSession(rawToken) {
-      if (!rawToken || typeof rawToken !== 'string') return false;
-      const row = db.prepare('SELECT expires_at FROM admin_sessions WHERE token_hash = ?').get(hashToken(rawToken));
-      if (!row) return false;
+      if (!rawToken || typeof rawToken !== 'string') return null;
+      const row = db.prepare('SELECT role, expires_at FROM admin_sessions WHERE token_hash = ?').get(hashToken(rawToken));
+      if (!row) return null;
       if (Date.parse(row.expires_at) <= Date.now()) {
         db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(hashToken(rawToken));
-        return false;
+        return null;
       }
-      return true;
+      return { valid: true, role: row.role || 'admin' };
     },
 
     deleteSession(rawToken) {
       if (!rawToken) return;
       db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(hashToken(rawToken));
+    },
+
+    isLoginLocked(key) {
+      const row = db.prepare('SELECT locked_until FROM login_attempts WHERE key = ?').get(key);
+      if (!row || !row.locked_until) return false;
+      if (Date.parse(row.locked_until) <= Date.now()) {
+        db.prepare('DELETE FROM login_attempts WHERE key = ?').run(key);
+        return false;
+      }
+      return true;
+    },
+
+    recordLoginFailure(key, maxFailures = 5, lockMinutes = 15) {
+      const now = Date.now();
+      const existing = db.prepare('SELECT failures, locked_until FROM login_attempts WHERE key = ?').get(key);
+      let failures = existing ? existing.failures + 1 : 1;
+      if (existing && existing.locked_until && Date.parse(existing.locked_until) <= now) {
+        failures = 1;
+      }
+      const lockedUntil = failures >= maxFailures ? new Date(now + lockMinutes * 60_000).toISOString() : null;
+      db.prepare(`
+        INSERT INTO login_attempts (key, failures, locked_until, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          failures = excluded.failures,
+          locked_until = excluded.locked_until,
+          updated_at = excluded.updated_at
+      `).run(key, failures, lockedUntil, new Date(now).toISOString());
+      return { failures, locked: Boolean(lockedUntil), lockedUntil };
+    },
+
+    clearLoginFailures(key) {
+      db.prepare('DELETE FROM login_attempts WHERE key = ?').run(key);
     }
   };
 }

@@ -70,7 +70,7 @@ const VANRAJ_PRODUCTS = [
     category: 'Mustard Oil',
     type: 'Kachi Ghani / Cold Pressed',
     packaging: '15 Kg Tin',
-    image: 'assets/images/products/van.webp',
+    image: 'assets/images/products/van-420.webp',
     gallery: [
       'assets/images/products/van.webp',
       'assets/images/products/van-640.webp'
@@ -99,7 +99,7 @@ const VANRAJ_PRODUCTS = [
     category: 'Soyabean Oil',
     type: 'Refined',
     packaging: '15 Kg Tin',
-    image: 'assets/images/products/soya.webp',
+    image: 'assets/images/products/soya-420.webp',
     gallery: [
       'assets/images/products/soya.webp',
       'assets/images/products/soya-640.webp'

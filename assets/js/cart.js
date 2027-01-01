@@ -207,11 +207,50 @@
     });
   }
 
-  function showStatus(kind, html) {
+  function showStatus(kind, info) {
     const box = document.querySelector('[data-payment-status]');
     if (!box) return;
     box.className = `cart-payment-status is-${kind}`;
-    box.innerHTML = html;
+    box.replaceChildren();
+    if (typeof info === 'string') {
+      const p = document.createElement('p');
+      p.textContent = info;
+      box.appendChild(p);
+    } else if (info && typeof info === 'object') {
+      if (info.title) {
+        const strong = document.createElement('strong');
+        strong.textContent = info.title;
+        box.appendChild(strong);
+      }
+      if (info.text) {
+        const p = document.createElement('p');
+        p.textContent = info.text;
+        box.appendChild(p);
+      }
+      if (Array.isArray(info.lines) && info.lines.length) {
+        const meta = document.createElement('p');
+        meta.className = 'cart-receipt-meta';
+        info.lines.forEach((line, idx) => {
+          if (idx > 0) meta.appendChild(document.createElement('br'));
+          meta.appendChild(document.createTextNode(String(line)));
+        });
+        box.appendChild(meta);
+      }
+      if (Array.isArray(info.links) && info.links.length) {
+        const wrap = document.createElement('div');
+        wrap.style.display = 'grid';
+        wrap.style.gap = '6px';
+        for (const item of info.links) {
+          const a = document.createElement('a');
+          a.href = item.href;
+          a.textContent = item.label;
+          if (item.className) a.className = item.className;
+          if (item.external) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          wrap.appendChild(a);
+        }
+        box.appendChild(wrap);
+      }
+    }
     box.hidden = false;
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -292,12 +331,14 @@
     const waUrl = `https://wa.me/${window.VANRAJ_CONFIG?.whatsappPhone || '919824465086'}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
 
-    showStatus(
-      'success',
-      `<strong>Order opened in WhatsApp!</strong>` +
-      (receipt ? `<p class="cart-receipt-meta">Order ID: ${escapeHtml(receipt)}<br><a href="track-order.html?receipt=${encodeURIComponent(receipt)}" style="text-decoration:underline;font-weight:600;">Track this order →</a></p>` : '') +
-      `<p class="cart-receipt-meta">Tap Send in WhatsApp to confirm your order with the mill.</p>`
-    );
+    showStatus('success', {
+      title: 'Order opened in WhatsApp!',
+      lines: [
+        ...(receipt ? [`Order ID: ${receipt}`] : []),
+        'Tap Send in WhatsApp to confirm your order with the mill.'
+      ],
+      links: receipt ? [{ href: `track-order.html?receipt=${encodeURIComponent(receipt)}`, label: 'Track this order →', className: 'btn btn-outline btn-sm' }] : []
+    });
   }
 
   function loadRazorpayScript() {
@@ -388,15 +429,20 @@
               totalRupees: verify.data.totalRupees
             });
             const waUrl = `https://wa.me/${window.VANRAJ_CONFIG?.whatsappPhone || '919824465086'}?text=${encodeURIComponent(msg)}`;
-            showStatus(
-              'success',
-              `<strong>Payment successful!</strong>` +
-              `<p class="cart-receipt-meta">Amount: ${escapeHtml(formatINR(verify.data.totalRupees))}<br>Order ID: ${escapeHtml(verify.data.receipt)}<br>Payment ID: ${escapeHtml(verify.data.paymentId)}</p>` +
-              `<div style="display:grid;gap:6px;"><a class="btn btn-whatsapp btn-sm" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">Share Receipt on WhatsApp</a>` +
-              `<a class="btn btn-outline btn-sm" href="track-order.html?receipt=${encodeURIComponent(verify.data.receipt)}">Track Order Status</a></div>`
-            );
+            showStatus('success', {
+              title: 'Payment successful!',
+              lines: [
+                `Amount: ${formatINR(verify.data.totalRupees)}`,
+                `Order ID: ${verify.data.receipt}`,
+                `Payment ID: ${verify.data.paymentId}`
+              ],
+              links: [
+                { href: waUrl, label: 'Share Receipt on WhatsApp', className: 'btn btn-whatsapp btn-sm', external: true },
+                { href: `track-order.html?receipt=${encodeURIComponent(verify.data.receipt)}`, label: 'Track Order Status', className: 'btn btn-outline btn-sm' }
+              ]
+            });
           } catch (err) {
-            showStatus('error', `<strong>Verification pending</strong>${escapeHtml(err.message)}`);
+            showStatus('error', { title: 'Verification pending', text: err.message });
           } finally {
             setBusy(false);
           }
@@ -404,12 +450,12 @@
       });
       rzp.on('payment.failed', resp => {
         setBusy(false);
-        showStatus('error', `<strong>Payment failed</strong>${escapeHtml(resp?.error?.description || 'Please try again.')}`);
+        showStatus('error', { title: 'Payment failed', text: resp?.error?.description || 'Please try again.' });
       });
       rzp.open();
     } catch (err) {
       setBusy(false);
-      showStatus('error', `<strong>Online payment unavailable</strong>${escapeHtml(err.message)}`);
+      showStatus('error', { title: 'Online payment unavailable', text: err.message });
     }
   }
 

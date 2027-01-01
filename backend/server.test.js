@@ -6,6 +6,10 @@ const test = require('node:test');
 const defaultCatalog = require('../assets/js/products-data.js');
 const { createApp } = require('./server');
 
+const TEST_ADMIN_PASSWORD = 'test-admin-password-123';
+const TEST_ADMIN_SALT = '0123456789abcdef0123456789abcdef';
+const TEST_ADMIN_HASH = `scrypt$${TEST_ADMIN_SALT}$${crypto.scryptSync(TEST_ADMIN_PASSWORD, TEST_ADMIN_SALT, 64, { N: 16384, r: 8, p: 1 }).toString('hex')}`;
+
 async function withServer(expressApp, run) {
   const server = expressApp.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
@@ -22,7 +26,7 @@ function makeTestApp(overrides = {}) {
     env: {
       RAZORPAY_KEY_ID: 'rzp_test_dummyKey',
       RAZORPAY_KEY_SECRET: 'dummySecretValue',
-      ADMIN_PASSWORD: 'test-admin-password-123',
+      ADMIN_PASSWORD_HASH: TEST_ADMIN_HASH,
       ...overrides.env
     },
     fetchImpl: overrides.fetchImpl
@@ -192,10 +196,72 @@ test('enquiries, admin auth, product CRUD, CORS, and static secret protection wo
     assert.equal(newProd.status, 201);
     assert.equal((await fetch(`${base}/api/admin/products/test-oil`, { method: 'DELETE', headers: auth })).status, 200);
 
-    // Security checks: untrusted CORS + blocked backend/.env static access
+    // Security checks: untrusted CORS + blocked backend/.env static access + headers
     assert.equal((await fetch(`${base}/api/products`, { headers: { origin: 'https://untrusted.example' } })).status, 403);
     assert.equal((await fetch(`${base}/backend/.env`)).status, 404);
     assert.equal((await fetch(`${base}/backend/server.js`)).status, 404);
+    const hdrRes = await fetch(`${base}/api/health`);
+    assert.ok(hdrRes.headers.get('strict-transport-security'));
+    assert.equal(hdrRes.headers.get('content-security-policy'), "frame-ancestors 'none'");
+
+    // Input validation: invalid email, missing pincode, unsafe image URL, invalid variant
+    const badEmail = await fetch(`${base}/api/enquiries`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'contact', name: 'Test', phone: '9988776655', email: 'not-an-email', message: 'hi' })
+    });
+    assert.equal(badEmail.status, 400);
+
+    const badPin = await fetch(`${base}/api/orders`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        items: [{ id: 'mustard-oil-15kg', packSize: '15 kg Tin', quantity: 1 }],
+        customer: { name: 'Test', phone: '9988776655', address: 'Road', city: 'Palanpur' }
+      })
+    });
+    assert.equal(badPin.status, 400);
+
+    const badImg = await fetch(`${base}/api/admin/products`, {
+      method: 'POST', headers: auth,
+      body: JSON.stringify({ id: 'xss-oil', name: 'X', category: 'Y', image: 'javascript:alert(1)' })
+    });
+    assert.equal(badImg.status, 400);
+
+    const badVariant = await fetch(`${base}/api/admin/products`, {
+      method: 'POST', headers: auth,
+      body: JSON.stringify({ id: 'bad-var', name: 'X', category: 'Y', variants: [{ packSize: '1 L', price: -5 }] })
+    });
+    assert.equal(badVariant.status, 400);
   });
   app.locals.db.close();
+});
+
+test('admin login locks out after 5 failed attempts and prod mode hides health internals', async () => {
+  const prodApp = makeTestApp({ env: { NODE_ENV: 'production' } });
+  await withServer(prodApp, async base => {
+    const health = await (await fetch(`${base}/api/health`)).json();
+    assert.deepEqual(health, { ok: true });
+
+    // Localhost CORS rejected in production when CORS_ORIGINS unset
+    assert.equal((await fetch(`${base}/api/products`, { headers: { origin: 'http://localhost:3000' } })).status, 403);
+    assert.equal((await fetch(`${base}/api/products`, { headers: { origin: 'https://vanrajoils.netlify.app' } })).status, 200);
+
+    // 4 wrong attempts -> 401, 5th wrong attempt -> 429 lockout
+    for (let i = 0; i < 4; i++) {
+      const r = await fetch(`${base}/api/admin/login`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: 'wrong' })
+      });
+      assert.equal(r.status, 401);
+    }
+    const fifth = await fetch(`${base}/api/admin/login`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: 'wrong' })
+    });
+    assert.equal(fifth.status, 429);
+
+    // Even the right password is blocked while locked
+    const locked = await fetch(`${base}/api/admin/login`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: TEST_ADMIN_PASSWORD })
+    });
+    assert.equal(locked.status, 429);
+  });
+  prodApp.locals.db.close();
 });

@@ -75,7 +75,7 @@
         <a class="product-card-media" href="${url}" aria-label="View ${escapeHtml(product.name)}">
           ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ''}
           ${pct > 0 ? `<span class="product-discount-badge" data-discount-badge>-${pct}%</span>` : '<span class="product-discount-badge" data-discount-badge hidden></span>'}
-          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.imageAlt || product.name)}" width="400" height="400" loading="lazy">
+          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.imageAlt || product.name)}" width="400" height="400" loading="lazy" decoding="async">
         </a>
         <div class="product-card-body">
           <span class="product-cat">${escapeHtml(product.category)}</span>
@@ -152,7 +152,6 @@
             <li><a href="about.html" class="${isActive('about.html')}">About</a></li>
             <li><a href="certifications.html" class="${isActive('certifications.html')}">Quality</a></li>
             <li><a href="faq.html" class="${isActive('faq.html')}">FAQ</a></li>
-            <li><a href="track-order.html" class="${isActive('track-order.html')}">Track</a></li>
             <li><a href="contact.html" class="${isActive('contact.html')}">Contact</a></li>
           </ul>
         </nav>
@@ -264,9 +263,9 @@
             <h3>${escapeHtml(cfg.legalName || 'A A MASTER & Co.')}</h3>
             <p>Vanraj Oil Mill — Family-run edible oil mill in Palanpur, Banaskantha, Gujarat serving households, sweet makers, and wholesalers since ${cfg.foundingYear || 1969}.</p>
             <div class="footer-badges">
-              <img src="assets/images/badges/Fssai.png" alt="Food safety mark" loading="lazy">
-              <img src="assets/images/badges/ISO.png" alt="Quality standard mark" loading="lazy">
-              <img src="assets/images/badges/Guarantee.png" alt="Quality guarantee mark" loading="lazy">
+              <img src="assets/images/badges/Fssai.webp" alt="Food safety mark" width="94" height="34" loading="lazy" decoding="async">
+              <img src="assets/images/badges/ISO.webp" alt="Quality standard mark" width="94" height="34" loading="lazy" decoding="async">
+              <img src="assets/images/badges/Guarantee.webp" alt="Quality guarantee mark" width="94" height="34" loading="lazy" decoding="async">
             </div>
           </div>
           <div>
@@ -293,7 +292,6 @@
               <li><strong>Phone:</strong> <a href="tel:${primaryPhone}">${primaryPhone}</a>, <a href="tel:${secondaryPhone}">${secondaryPhone}</a></li>
               <li><strong>Email:</strong> <a href="mailto:${escapeHtml(cfg.email || '')}">${escapeHtml(cfg.email || '')}</a></li>
               <li><a href="${escapeHtml(cfg.instagramUrl || '#')}" target="_blank" rel="noopener noreferrer">Instagram @vanrajoilmill_</a></li>
-              <li><a href="admin.html">Mill Admin Portal</a></li>
               ${complianceBits.join('')}
             </ul>
           </div>
