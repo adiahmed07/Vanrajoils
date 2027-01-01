@@ -467,7 +467,8 @@ function createApp(options = {}) {
       const rpBody = await rpResponse.json().catch(() => ({}));
       if (!rpResponse.ok || !rpBody.id) {
         const message = rpBody?.error?.description || 'Could not create payment order. Please try again.';
-        return res.status(502).json({ error: message });
+        const status = rpResponse.status === 401 ? 401 : 502;
+        return res.status(status).json({ error: message });
       }
 
       const persisted = db.createOrder({
