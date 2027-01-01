@@ -242,20 +242,20 @@ function createApp(options = {}) {
   const defaultOrigins = isProd
     ? ['https://vanrajoils.netlify.app']
     : [
-        `http://localhost:${PORT}`,
-        `http://127.0.0.1:${PORT}`,
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
-        'http://localhost:3001',
-        'http://127.0.0.1:3001',
-        'http://localhost:5500',
-        'http://127.0.0.1:5500',
-        'http://localhost:8080',
-        'http://127.0.0.1:8080',
-        'http://localhost:8090',
-        'http://127.0.0.1:8090',
-        'https://vanrajoils.netlify.app'
-      ];
+      `http://localhost:${PORT}`,
+      `http://127.0.0.1:${PORT}`,
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:3001',
+      'http://127.0.0.1:3001',
+      'http://localhost:5500',
+      'http://127.0.0.1:5500',
+      'http://localhost:8080',
+      'http://127.0.0.1:8080',
+      'http://localhost:8090',
+      'http://127.0.0.1:8090',
+      'https://vanrajoils.netlify.app'
+    ];
 
   const allowedOrigins = new Set((env.CORS_ORIGINS || defaultOrigins.join(',')).split(',').map(origin => origin.trim()).filter(Boolean));
 
@@ -748,7 +748,7 @@ function startServer() {
   const PORT = Number(process.env.PORT) || 4000;
   const HOST = process.env.HOST || '127.0.0.1';
   const configured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-  const adminReady = Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length >= 6);
+  const adminReady = Boolean(process.env.ADMIN_PASSWORD_HASH || (process.env.ADMIN_PASSWORD && Process.env.ADMIN_PASSWORD.length >= 6));
   const app = getDefaultApp();
   return app.listen(PORT, HOST, () => {
     console.log(`Vanraj server listening on http://${HOST}:${PORT}`);
